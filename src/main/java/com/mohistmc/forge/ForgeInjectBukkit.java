@@ -414,13 +414,18 @@ public class ForgeInjectBukkit {
     }
 
     public static void reloadBukkitRegistries() {
-        try {
-            for (var field : org.bukkit.Registry.class.getFields()) {
-                if (Modifier.isStatic(field.getModifiers()) && field.get(null) instanceof org.bukkit.Registry.SimpleRegistry<?> registry) {
+        for (var field : org.bukkit.Registry.class.getFields()) {
+            if (!Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
+            // Mohist - isolate each registry, a single failure must not stop the remaining ones from being reloaded
+            try {
+                if (field.get(null) instanceof org.bukkit.Registry.SimpleRegistry<?> registry) {
                     registry.reload();
                 }
+            } catch (Throwable throwable) {
+                MohistMC.LOGGER.warn("Failed to reload Bukkit registry {}", field.getName(), throwable);
             }
-        } catch (Throwable ignored) {
         }
     }
 }
