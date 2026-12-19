@@ -18,12 +18,14 @@ import net.minecraft.SystemReport;
 import net.minecraftforge.fml.CrashReportCallables;
 import net.minecraftforge.fml.ISystemReportExtender;
 import net.minecraftforge.fml.LoadingFailedException;
+import net.minecraftforge.fml.ModLoadingException;
 import net.minecraftforge.forgespi.language.IModFileInfo;
 import net.minecraftforge.forgespi.language.IModInfo;
 import org.apache.logging.log4j.Logger;
 
 public class CrashReportExtender
 {
+    private static volatile ModLoadingFailure modLoadingFailure;
 
     public static void extendSystemReport(final SystemReport systemReport)
     {
@@ -39,6 +41,34 @@ public class CrashReportExtender
     public static void addCrashReportHeader(StringBuilder stringbuilder, CrashReport crashReport)
     {
         net.minecraftforge.forge.snapshots.ForgeSnapshotsMod.addCrashReportHeader(stringbuilder, crashReport);
+        addModLoadingFailureHeader(stringbuilder);
+    }
+
+    private static void addModLoadingFailureHeader(StringBuilder stringbuilder)
+    {
+        var failure = modLoadingFailure;
+        if (failure == null)
+            return;
+        stringbuilder.append("// Mod loading had already failed before this crash happened, so this crash is most likely a side effect of that failure.\n");
+        stringbuilder.append("// These are the errors that actually stopped mod loading");
+        if (failure.crashReport() != null)
+            stringbuilder.append(" (full report: ").append(failure.crashReport().toPath().toAbsolutePath().normalize()).append(")");
+        stringbuilder.append(":\n");
+        for (var error : failure.errors())
+            stringbuilder.append("//   - ").append(describeError(error).replace("\n", "\n//     ")).append("\n");
+        stringbuilder.append("\n");
+    }
+
+    private static String describeError(ModLoadingException error)
+    {
+        try
+        {
+            return error.getCleanMessage();
+        }
+        catch (Exception e)
+        {
+            return error.getI18NMessage();
+        }
     }
 
     public static String generateEnhancedStackTrace(final Throwable throwable) {
@@ -84,6 +114,9 @@ public class CrashReportExtender
             logger.fatal("Failed to save crash report");
         }
         System.out.print(crashReport.getFriendlyReport());
+        modLoadingFailure = new ModLoadingFailure(crashReport.getSaveFile(), List.copyOf(error.getErrors()));
         return file2;
     }
+
+    private record ModLoadingFailure(File crashReport, List<ModLoadingException> errors) {}
 }
