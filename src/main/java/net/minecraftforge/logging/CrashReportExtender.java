@@ -9,6 +9,7 @@ import cpw.mods.modlauncher.log.TransformingThrowablePatternConverter;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import joptsimple.internal.Strings;
